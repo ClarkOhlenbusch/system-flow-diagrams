@@ -11,6 +11,7 @@ function harness(file) {
   const source = fs.readFileSync(file, 'utf8'), slots = [], captures = new Map();
   let cursor = 0;
   const canvas = {
+    clientHeight: 844,
     getBoundingClientRect: () => ({ left: 20, top: 30, width: 390, height: 844 }),
     querySelector: () => ({ getBoundingClientRect: () => ({ top: 810 }) }),
     setPointerCapture: id => captures.set(id, 'canvas'),
@@ -27,7 +28,7 @@ function harness(file) {
     return slots[i];
   };
   const data = source.slice(source.indexOf('const INITIAL_NODES ='), source.indexOf('    function AcademicCanvasApp()'));
-  const expose = 'return { nodes, envelopes, viewState, touchPoints, pinchState, dragState, canvasElement, applyView, startDrag, handleTouchStart, handleTouchMove, handleTouchEnd, handleLostCapture, handleMouseMove, handleMouseUp, fitView }; } AcademicCanvasApp;';
+  const expose = 'return { nodes, envelopes, viewState, touchPoints, pinchState, dragState, canvasElement, applyView, startDrag, handleTouchStart, handleTouchMove, handleTouchEnd, handleLostCapture, handleMouseMove, handleMouseUp, handleWheel, fitView }; } AcademicCanvasApp;';
   const renderFunction = vm.runInNewContext(data + componentPrefix(source) + expose, { useState, useRef, useEffect() {} });
   const render = () => { cursor = 0; const api = renderFunction(); api.canvasElement.current = canvas; return api; };
   const event = (id, x, y, pointerType = 'touch') => ({
@@ -95,6 +96,38 @@ for (const file of files) {
     assert.ok(view.zoom > 0 && view.zoom < .3);
     assert.ok(Number.isFinite(view.pan.x) && Number.isFinite(view.pan.y));
     assert.equal(api.touchPoints.current.size, 0); assert.equal(api.pinchState.current, null);
+  });
+}
+
+const wheel = (deltaY, { deltaMode = 0, ctrlKey = true, x = 120, y = 230 } = {}) =>
+  ({ deltaY, deltaMode, ctrlKey, metaKey: false, altKey: false, clientX: x, clientY: y, prevented: false, preventDefault() { this.prevented = true; } });
+
+for (const file of files) {
+  test(`${file}: a trackpad pinch zooms by how far the fingers moved, not by event count`, () => {
+    const h = harness(file); h.render().applyView(1, { x: 0, y: 0 });
+    for (let i = 0; i < 50; i++) h.render().handleWheel(wheel(-2));   // 100px of pinch in 50 events
+    near(h.render().viewState.current.zoom, Math.exp(1));
+    for (let i = 0; i < 25; i++) h.render().handleWheel(wheel(4));    // the same distance back out
+    near(h.render().viewState.current.zoom, 1);
+  });
+
+  test(`${file}: a wheel notch zooms one capped step around the pointer`, () => {
+    const h = harness(file); h.render().applyView(1, { x: 0, y: 0 });
+    const e = wheel(-100); h.render().handleWheel(e);
+    assert.ok(e.prevented);
+    const view = h.render().viewState.current;
+    near(view.zoom, 1.06);
+    near((100 - view.pan.x) / view.zoom, 100); near((200 - view.pan.y) / view.zoom, 200); // point under the cursor stays put
+    h.render().handleWheel(wheel(3, { deltaMode: 1 }));               // line-mode wheel: one capped step back
+    near(h.render().viewState.current.zoom, 1);
+  });
+
+  test(`${file}: a wheel without a zoom modifier leaves the view alone`, () => {
+    const h = harness(file); h.render().applyView(1, { x: 5, y: 7 });
+    const e = wheel(-100, { ctrlKey: false }); h.render().handleWheel(e);
+    assert.equal(e.prevented, false);
+    const view = h.render().viewState.current;
+    near(view.zoom, 1); near(view.pan.x, 5); near(view.pan.y, 7);
   });
 }
 

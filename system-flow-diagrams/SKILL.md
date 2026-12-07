@@ -34,7 +34,7 @@ For initial composition or a crowded phase, consult [references/layout.md](refer
 - Only the current phase's wires are shown. Cards keep their positions as the flow advances. The overview normally shows the map without wires.
 - A small bottom dock: Map, short phase buttons, previous/next, and Fit. Keep Space/arrow navigation, numeric step selection, R reset, F fit, and zoom. Do not add an application shell or other panels unless requested.
 
-The shared runtime already provides multi-touch pinch/pan, pointer capture, scale-aware movement, live port-based curves, label sizing, reduced-motion support, and fit-to-content including routes. Preserve those improvements and the dynamic-height mobile viewport.
+The shared runtime already provides multi-touch pinch/pan, wheel and trackpad zoom that follows the gesture's distance rather than its event count, pointer capture, scale-aware movement, live port-based curves, label sizing, reduced-motion support, and fit-to-content including routes. Preserve those improvements and the dynamic-height mobile viewport.
 
 ## Targeted implementation work
 
