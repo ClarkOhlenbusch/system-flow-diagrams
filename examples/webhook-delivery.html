@@ -521,10 +521,16 @@
         if (canvasElement.current.hasPointerCapture(e.pointerId)) return;
         handleTouchEnd(e); handleMouseUp(e);
       };
+      // Wheel zoom follows how far the wheel or fingers moved, not how many events fired: a
+      // trackpad pinch sends dozens of small ctrl+wheel events per gesture. exp(-pixels / 100)
+      // tracks a pinch like the browser's own zoom; one event never zooms more than a wheel notch.
+      const WHEEL_ZOOM_PER_PIXEL = 0.01, MAX_WHEEL_ZOOM_STEP = Math.log(1.06);
       const handleWheel = (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) {
           e.preventDefault();
-          zoomAt(canvasPoint(e.clientX, e.clientY), e.deltaY < 0 ? 1.06 : 1 / 1.06);
+          const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvasElement.current.clientHeight : 1);
+          const step = Math.max(-MAX_WHEEL_ZOOM_STEP, Math.min(MAX_WHEEL_ZOOM_STEP, -pixels * WHEEL_ZOOM_PER_PIXEL));
+          zoomAt(canvasPoint(e.clientX, e.clientY), Math.exp(step));
         }
       };
 
